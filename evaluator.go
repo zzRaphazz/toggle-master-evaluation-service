@@ -106,14 +106,24 @@ func (a *App) fetchFromServices(flagName string) (*CombinedFlagInfo, error) {
 // fetchFlag (função helper)
 func (a *App) fetchFlag(flagName string) (*Flag, error) {
 	url := fmt.Sprintf("%s/flags/%s", a.FlagServiceURL, flagName)
+	return fetchService[Flag](a.HttpClient, url, "flag-service", flagName, os.Getenv("SERVICE_API_KEY"))
+}
 
-	apiKey := os.Getenv("SERVICE_API_KEY")
-	req, _ := http.NewRequest("GET", url, nil)
+func (a *App) fetchRule(flagName string) (*TargetingRule, error) {
+	url := fmt.Sprintf("%s/rules/%s", a.TargetingServiceURL, flagName)
+	return fetchService[TargetingRule](a.HttpClient, url, "targeting-service", flagName, os.Getenv("SERVICE_API_KEY"))
+}
+
+func fetchService[T any](client *http.Client, url, serviceName, flagName, apiKey string) (*T, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao criar solicitação para %s: %w", serviceName, err)
+	}
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 
-	resp, err := a.HttpClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao chamar flag-service: %w", err)
+		return nil, fmt.Errorf("erro ao chamar %s: %w", serviceName, err)
 	}
 	defer resp.Body.Close()
 
@@ -121,48 +131,18 @@ func (a *App) fetchFlag(flagName string) (*Flag, error) {
 		return nil, &NotFoundError{flagName}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("flag-service retornou status %d", resp.StatusCode)
+		return nil, fmt.Errorf("%s retornou status %d", serviceName, resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler resposta do flag-service: %w", err)
+		return nil, fmt.Errorf("erro ao ler resposta de %s: %w", serviceName, err)
 	}
-	var flag Flag
-	if err := json.Unmarshal(body, &flag); err != nil {
-		return nil, fmt.Errorf("erro ao desserializar resposta do flag-service: %w", err)
+	var result T
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, fmt.Errorf("erro ao desserializar resposta de %s: %w", serviceName, err)
 	}
-	return &flag, nil
-}
-
-func (a *App) fetchRule(flagName string) (*TargetingRule, error) {
-	url := fmt.Sprintf("%s/rules/%s", a.TargetingServiceURL, flagName)
-	apiKey := os.Getenv("SERVICE_API_KEY") // Usa a mesma chave
-	req, _ := http.NewRequest("GET", url, nil)
-	req.Header.Set("Authorization", "Bearer "+apiKey)
-
-	resp, err := a.HttpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao chamar targeting-service: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, &NotFoundError{flagName} // Não é um erro fatal
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("targeting-service retornou status %d", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao ler resposta do targeting-service: %w", err)
-	}
-	var rule TargetingRule
-	if err := json.Unmarshal(body, &rule); err != nil {
-		return nil, fmt.Errorf("erro ao desserializar resposta do targeting-service: %w", err)
-	}
-	return &rule, nil
+	return &result, nil
 }
 
 // runEvaluationLogic é onde a decisão é tomada

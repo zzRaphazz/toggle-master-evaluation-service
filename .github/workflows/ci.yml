@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   service-ci:
-    uses: zzRaphazz/toggle-master-pipeline-workflows/.github/workflows/service-ci.yml@v1.0.4
+    uses: zzRaphazz/toggle-master-pipeline-workflows/.github/workflows/service-ci.yml@5a7b983175628c774d3be3ddab4bc3650e91cc35
     with:
       service: evaluation-service
       language: go
