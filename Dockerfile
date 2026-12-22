@@ -1,5 +1,5 @@
 # --- BUILDER STAGE ---
-FROM golang:1.21-alpine3.19 AS builder
+FROM golang:1.25.7-alpine3.23 AS builder
 
 WORKDIR /src
 
@@ -14,7 +14,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -ldflags="-s -w" -o /out/evaluation-service .
 
 # --- RUNTIME STAGE ---
-FROM alpine:3.19 AS runtime
+FROM alpine:3.23 AS runtime
 
 RUN apk add --no-cache bash ca-certificates tzdata curl \
     && addgroup -S appgroup \
